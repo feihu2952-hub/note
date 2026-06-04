@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TreeNote - 极简记忆树笔记</title>
+    <style>
+        /* 4. 整体界面简洁，米白色底 */
+        :root {
+            --bg-color: #fcfbfa;
+            --card-bg: #ffffff;
+            --text-color: #2c2c2c;
+            --accent-color: #8e8271;
+            --border-color: #e6e4e0;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, 'Noto Sans CJK SC', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 顶部工具栏与 2. 面包屑导航 */
+        header {
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .breadcrumbs {
+            font-size: 16px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .breadcrumb-item {
+            cursor: pointer;
+            color: var(--accent-color);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .breadcrumb-item:hover {
+            text-decoration: underline;
+        }
+
+        .breadcrumb-item:last-child {
+            color: var(--text-color);
+            cursor: default;
+            text-decoration: none;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        button, label.btn-label {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-color);
+            transition: all 0.2s;
+        }
+
+        button:hover, label.btn-label:hover {
+            background-color: var(--bg-color);
+            border-color: var(--accent-color);
+        }
+
+        /* 5. 搜索框 */
+        .search-box {
+            padding: 5px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            outline: none;
+            background-color: var(--bg-color);
+        }
+
+        /* 主舞台与 2. 缩放转场动画 */
+        main {
+            flex: 1;
+            position: relative;
+            padding: 40px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .view-container {
+            width: 100%;
+            max-width: 1000px;
+            transition: transform 0.4s ease, opacity 0.4s ease;
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .view-container.zoom-out {
+            transform: scale(0.8) translateY(-50px);
+            opacity: 0;
+        }
+
+        /* 1. 记忆树子分支列表 */
+        .sub-notes-section {
+            margin-bottom: 30px;
+            width: 100%;
+        }
+
+        .section-title {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-color);
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 5px;
+        }
+
+        .sub-notes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+        }
+
+        .sub-note-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .sub-note-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            border-color: var(--accent-color);
+        }
+
+        /* 3. 报纸分区布局 & 可调大小的框框 */
+        .newspaper-layout {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 20px;
+            width: 100%;
+            min-height: 400px;
+        }
+
+        .news-box {
+            background: var(--card-bg);
+            border: 1px solid var(--text-color); /* 报纸风格线条偏硬 */
+            padding: 15px;
+            position: relative;
+            resize: both; /* 允许手动调整宽高 */
+            overflow: auto;
+            min-height: 150px;
+            box-sizing: border-box;
+            grid-column: span 6; /* 默认占据半宽，可手动在样式或通过下拉调整 */
+        }
+
+        /* 4. 样式控制栏 */
+        .box-tools {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+            border-bottom: 1px dashed var(--border-color);
+            padding-bottom: 5px;
+            font-size: 12px;
+        }
+
+        .box-tools select, .box-tools input {
+            font-size: 11px;
+            padding: 2px;
+        }
+
+        .note-content {
+            outline: none;
+            min-height: 100px;
+            line-height: 1.6;
+        }
+
+        /* 图片样式 */
+        .note-content img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 10px 0;
+        }
+
+        /* 5. 超链接样式 */
+        .note-link {
+            color: #2b579a;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        
+        .hidden-file-input {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="breadcrumbs" id="breadcrumbs">
+            </div>
+        <div class="toolbar">
+            <input type="text" class="search-box" id="searchBox" placeholder="搜索全局笔记...">
+            <button onclick="createNewSubNote()">＋ 新建子笔记</button>
+            <button onclick="createNewBox()">＋ 增加内容分区</button>
+            <button onclick="saveData()">💾 保存</button>
+            <button onclick="exportData()" style="background: #eef7ed;">📤 转换输出 (JSON)</button>
+        </div>
+    </header>
+
+    <main>
+        <div class="view-container" id="viewContainer">
+            
+            <div class="sub-notes-section">
+                <div class="section-title">子分支笔记 (延伸树)</div>
+                <div class="sub-notes-grid" id="subNotesGrid">
+                    </div>
+            </div>
+
+            <div class="section-title">当前笔记内容分区</div>
+            <div class="newspaper-layout" id="newspaperLayout">
+                </div>
+
+        </div>
+    </main>
+
+    <script>
+        // 初始化模拟数据结构（记忆树核心：每个节点有 id, title, parentId, boxes, children）
+        let notesData = {
+            "root": {
+                id: "root",
+                title: "主项目根目录",
+                parentId: null,
+                children: ["sub_a", "sub_b"],
+                boxes: [
+                    { id: "b1", colSpan: 12, font: "sans-serif", color: "#2c2c2c", content: "<h1>欢迎来到您的记忆树笔记</h1><p>这是一个模仿报纸排版、支持无限层级延伸的笔记系统。点击上方的“新建子笔记”可以向下延伸分支。</p>" }
+                ]
+            },
+            "sub_a": {
+                id: "sub_a",
+                title: "子笔记 A",
+                parentId: "root",
+                children: ["sub_a_1"],
+                boxes: [
+                    { id: "ba1", colSpan: 6, font: "serif", color: "#333333", content: "<h3>分区 1：核心概念</h3><p>在这里编辑内容。选中的文字可以设置颜色。</p>" }
+                ]
+            },
+            "sub_b": {
+                id: "sub_b",
+                title: "子笔记 B",
+                parentId: "root",
+                children: [],
+                boxes: []
+            },
+            "sub_a_1": {
+                id: "sub_a_1",
+                title: "子笔记 A 的子笔记 B",
+                parentId: "sub_a",
+                children: [],
+                boxes: [
+                    { id: "ba11", colSpan: 12, font: "monospace", color: "#a13333", content: "<h3>深度路径</h3><p>您现在处于 x > a > b 的最深层级。</p>" }
+                ]
+            }
+        };
+
+        // 从本地存储加载数据
+        if (localStorage.getItem('TREENOTE_DATA')) {
+            notesData = JSON.parse(localStorage.getItem('TREENOTE_DATA'));
+        }
+
+        let currentNoteId = "root";
+
+        // 渲染整个页面
+        function renderPage(noteId) {
+            const container = document.getElementById('viewContainer');
+            // 2. 触发缩小转场动画
+            container.classList.add('zoom-out');
+
+            setTimeout(() => {
+                currentNoteId = noteId;
+                const note = notesData[noteId];
+
+                // 渲染面包屑导航 (2. 显示 x > a > b)
+                renderBreadcrumbs(noteId);
+
+                // 渲染子分支列表
+                const grid = document.getElementById('subNotesGrid');
+                grid.innerHTML = '';
+                note.children.forEach(childId => {
+                    const child = notesData[childId];
+                    if(child) {
+                        const card = document.createElement('div');
+                        card.className = 'sub-note-card';
+                        card.innerText = child.title;
+                        card.onclick = () => renderPage(childId);
+                        grid.appendChild(card);
+                    }
+                });
+
+                // 3. 渲染报纸分区 (Boxes)
+                const layout = document.getElementById('newspaperLayout');
+                layout.innerHTML = '';
+                note.boxes.forEach(box => {
+                    layout.appendChild(createBoxElement(box));
+                });
+
+                // 恢复转场动画
+                container.classList.remove('zoom-out');
+            }, 300);
+        }
+
+        // 2. 递归生成面包屑
+        function renderBreadcrumbs(noteId) {
+            const crumbsContainer = document.getElementById('breadcrumbs');
+            const path = [];
+            let current = notesData[noteId];
+            
+            while(current) {
+                path.unshift(current);
+                current = notesData[current.parentId];
+            }
+
+            crumbsContainer.innerHTML = '';
+            path.forEach((node, index) => {
+                const item = document.createElement('span');
+                item.className = 'breadcrumb-item';
+                item.innerText = node.title;
+                if (index < path.length - 1) {
+                    item.onclick = () => renderPage(node.id);
+                    crumbsContainer.appendChild(item);
+                    
+                    const separator = document.createElement('span');
+                    separator.innerText = ' > ';
+                    separator.style.color = '#ccc';
+                    crumbsContainer.appendChild(separator);
+                } else {
+                    crumbsContainer.appendChild(item); // 最后一级不可点击
+                }
+            });
+        }
+
+        // 3 & 4. 创建灵活编辑框（包含字体、颜色、图片功能）
+        function createBoxElement(box) {
+            const div = document.createElement('div');
+            div.className = 'news-box';
+            div.style.gridColumn = `span ${box.colSpan || 6}`;
+            div.id = box.id;
+
+            // 工具条：改字体、颜色、删框、改框宽
+            const tools = document.createElement('div');
+            tools.className = 'box-tools';
+            tools.innerHTML = `
+                <select onchange="updateBoxStyle('${box.id}', 'font', this.value)">
+                    <option value="sans-serif" ${box.font==='sans-serif'?'selected':''}>无衬线体</option>
+                    <option value="Georgia, serif" ${box.font==='Georgia, serif'?'selected':''}>优雅衬线</option>
+                    <option value="Courier New, monospace" ${box.font==='Courier New, monospace'?'selected':''}>等宽代码</option>
+                </select>
+                <input type="color" value="${box.color || '#2c2c2c'}" onchange="updateBoxStyle('${box.id}', 'color', this.value)">
+                <select onchange="updateBoxStyle('${box.id}', 'width', this.value)">
+                    <option value="4" ${box.colSpan===4?'selected':''}>1/3 宽度</option>
+                    <option value="6" ${box.colSpan===6?'selected':''}>1/2 宽度</option>
+                    <option value="12" ${box.colSpan===12?'selected':''}>全宽</option>
+                </select>
+                <button onclick="triggerImageUpload('${box.id}')">📷 插图</button>
+                <button onclick="addHyperlink('${box.id}')">🔗 链接</button>
+                <button onclick="deleteBox('${box.id}')" style="color:red; margin-left:auto;">× 删框</button>
+                <input type="file" id="file-${box.id}" class="hidden-file-input" accept="image/*" onchange="handleImageUpload(event, '${box.id}')">
+            `;
+
+            const contentArea = document.createElement('div');
+            contentArea.className = 'note-content';
+            contentArea.contentEditable = true;
+            contentArea.style.fontFamily = box.font;
+            contentArea.style.color = box.color;
+            contentArea.innerHTML = box.content || '点击此处输入内容...';
+            
+            // 实时同步内容
+            contentArea.oninput = () => {
+                box.content = contentArea.innerHTML;
+            };
+
+            div.appendChild(tools);
+            div.appendChild(contentArea);
+            return div;
+        }
+
+        // 1. 新建子分支笔记
+        function createNewSubNote() {
+            const title = prompt("请输入子笔记的名称:");
+            if (!title) return;
+
+            const newId = "note_" + Date.now();
+            notesData[newId] = {
+                id: newId,
+                title: title,
+                parentId: currentNoteId,
+                children: [],
+                boxes: [{ id: "b_" + Date.now(), colSpan: 12, font: "sans-serif", color: "#2c2c2c", content: `<h3>${title} 的新分区</h3><p>开始书写内容...</p>` }]
+            };
+
+            notesData[currentNoteId].children.push(newId);
+            renderPage(currentNoteId); // 刷新当前页
+        }
+
+        // 3. 增加内容分区框
+        function createNewBox() {
+            const newBox = {
+                id: "box_" + Date.now(),
+                colSpan: 6,
+                font: "sans-serif",
+                color: "#2c2c2c",
+                content: "<p>新分区内容...</p>"
+            };
+            notesData[currentNoteId].boxes.push(newBox);
+            document.getElementById('newspaperLayout').appendChild(createBoxElement(newBox));
+        }
+
+        // 3. 删除分区框
+        function deleteBox(boxId) {
+            notesData[currentNoteId].boxes = notesData[currentNoteId].boxes.filter(b => b.id !== boxId);
+            document.getElementById(boxId).remove();
+        }
+
+        // 4. 更新样式（字体、颜色、宽度占比）
+        function updateBoxStyle(boxId, type, value) {
+            const box = notesData[currentNoteId].boxes.find(b => b.id === boxId);
+            const el = document.getElementById(boxId);
+            const content = el.querySelector('.note-content');
+            
+            if (type === 'font') {
+                box.font = value;
+                content.style.fontFamily = value;
+            } else if (type === 'color') {
+                box.color = value;
+                content.style.color = value;
+            } else if (type === 'width') {
+                box.colSpan = parseInt(value);
+                el.style.gridColumn = `span ${value}`;
+            }
+        }
+
+        // 3. 插入图片功能 (转为Base64本地存储)
+        function triggerImageUpload(boxId) {
+            document.getElementById(`file-${boxId}`).click();
+        }
+
+        function handleImageUpload(event, boxId) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const imgHtml = `<img src="${e.target.result}" alt="uploaded image" />`;
+                const contentArea = document.getElementById(boxId).querySelector('.note-content');
+                contentArea.focus();
+                document.execCommand('insertHTML', false, imgHtml);
+                
+                // 同步至数据
+                const box = notesData[currentNoteId].boxes.find(b => b.id === boxId);
+                box.content = contentArea.innerHTML;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 5. 超链接跳转功能
+        function addHyperlink(boxId) {
+            const targetTitle = prompt("请输入你想跳转到的已有笔记的完整【名称】:");
+            if (!targetTitle) return;
+
+            // 寻找匹配的笔记ID
+            const targetId = Object.keys(notesData).find(key => notesData[key].title === targetTitle);
+            if (!targetId) {
+                alert("未找到该笔记，请确认名称是否正确。");
+                return;
+            }
+
+            // 在当前选中文本处插入链接标签
+            const linkHtml = `<span class="note-link" onclick="window.viaLink('${targetId}')" style="color: blue; text-decoration: underline; cursor:pointer;">@${targetTitle}</span>`;
+            document.execCommand('insertHTML', false, linkHtml);
+            
+            const contentArea = document.getElementById(boxId).querySelector('.note-content');
+            const box = notesData[currentNoteId].boxes.find(b => b.id === boxId);
+            box.content = contentArea.innerHTML;
+        }
+
+        // 全局链接跳转代理
+        window.viaLink = function(targetId) {
+            renderPage(targetId);
+        };
+
+        // 6. 保存数据到本地浏览器
+        function saveData() {
+            localStorage.setItem('TREENOTE_DATA', JSON.stringify(notesData));
+            alert("💾 成功保存在本地浏览器！");
+        }
+
+        // 6. 转换输出 (支持你将数据备份，或利用外部工具转换成 PDF)
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(notesData, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", "treenote_export.json");
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        // 5. 简单的全局搜索
+        document.getElementById('searchBox').onkeypress = function(e) {
+            if (e.key === 'Enter') {
+                const query = this.value.toLowerCase();
+                if(!query) return;
+
+                const foundId = Object.keys(notesData).find(key => {
+                    if (notesData[key].title.toLowerCase().includes(query)) return true;
+                    return notesData[key].boxes.some(b => b.content.toLowerCase().includes(query));
+                });
+
+                if (foundId) {
+                    renderPage(foundId);
+                } else {
+                    alert("无搜索结果");
+                }
+            }
+        };
+
+        // 初始化启动
+        renderPage("root");
+    </script>
+</body>
+</html>
