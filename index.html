@@ -1,555 +1,1033 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TreeNote - 极简记忆树笔记</title>
-    <style>
-        /* 4. 整体界面简洁，米白色底 */
-        :root {
-            --bg-color: #fcfbfa;
-            --card-bg: #ffffff;
-            --text-color: #2c2c2c;
-            --accent-color: #8e8271;
-            --border-color: #e6e4e0;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TreeNote</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Noto+Serif+SC:wght@300;400;600&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f9f7f4;
+    --paper: #ffffff;
+    --ink: #1a1a1a;
+    --ink-light: #6b6560;
+    --ink-faint: #c8c4be;
+    --accent: #8b6f47;
+    --accent-light: #e8e0d6;
+    --danger: #c0392b;
+    --shadow: 0 2px 20px rgba(0,0,0,0.06);
+    --shadow-hover: 0 8px 32px rgba(0,0,0,0.12);
+    --radius: 3px;
+    --transition: 0.35s cubic-bezier(0.4,0,0.2,1);
+  }
 
-        body {
-            margin: 0;
-            padding: 0;
-            font-family: 'Helvetica Neue', Arial, 'Noto Sans CJK SC', sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            overflow: hidden;
-        }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-        /* 顶部工具栏与 2. 面包屑导航 */
-        header {
-            background-color: var(--card-bg);
-            border-bottom: 1px solid var(--border-color);
-            padding: 10px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            z-index: 10;
-        }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Noto Serif SC', serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
 
-        .breadcrumbs {
-            font-size: 16px;
-            font-weight: 500;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
+  /* ── WELCOME SCREEN ── */
+  #welcome {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: var(--bg);
+    z-index: 100;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  #welcome.hidden {
+    opacity: 0; transform: scale(1.06) translateY(-30px);
+    pointer-events: none;
+  }
+  .welcome-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+  .welcome-sub {
+    font-size: 0.85rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-light);
+    margin-bottom: 60px;
+  }
+  .welcome-btn {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--ink); color: var(--bg);
+    border: none; padding: 14px 36px;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.95rem; letter-spacing: 0.08em;
+    cursor: pointer; border-radius: var(--radius);
+    transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+    box-shadow: var(--shadow);
+  }
+  .welcome-btn:hover {
+    background: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+  .welcome-hint {
+    margin-top: 20px;
+    font-size: 0.75rem;
+    color: var(--ink-faint);
+    letter-spacing: 0.05em;
+  }
 
-        .breadcrumb-item {
-            cursor: pointer;
-            color: var(--accent-color);
-            text-decoration: none;
-            transition: color 0.2s;
-        }
+  /* ── APP SHELL ── */
+  #app {
+    display: none;
+    flex-direction: column;
+    min-height: 100vh;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  #app.visible {
+    display: flex;
+    opacity: 1;
+  }
 
-        .breadcrumb-item:hover {
-            text-decoration: underline;
-        }
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(249,247,244,0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--ink-faint);
+    padding: 0 32px;
+    height: 56px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px;
+  }
 
-        .breadcrumb-item:last-child {
-            color: var(--text-color);
-            cursor: default;
-            text-decoration: none;
-        }
+  .breadcrumbs {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 0.82rem; letter-spacing: 0.04em;
+    flex: 1; min-width: 0;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .crumb {
+    color: var(--ink-light); cursor: pointer;
+    transition: color 0.2s;
+    flex-shrink: 0;
+  }
+  .crumb:hover { color: var(--accent); }
+  .crumb.current { color: var(--ink); font-weight: 600; cursor: default; }
+  .crumb-sep { color: var(--ink-faint); font-size: 0.7rem; }
 
-        .toolbar {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
+  .header-actions {
+    display: flex; align-items: center; gap: 8px;
+    flex-shrink: 0;
+  }
 
-        button, label.btn-label {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border-color);
-            padding: 6px 12px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 14px;
-            color: var(--text-color);
-            transition: all 0.2s;
-        }
+  .search-wrap {
+    position: relative;
+  }
+  .search-wrap svg {
+    position: absolute; left: 9px; top: 50%;
+    transform: translateY(-50%);
+    width: 14px; height: 14px;
+    stroke: var(--ink-light);
+    pointer-events: none;
+  }
+  #searchInput {
+    background: var(--accent-light); border: none; outline: none;
+    padding: 6px 12px 6px 30px;
+    border-radius: 20px;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.78rem; color: var(--ink);
+    width: 160px;
+    transition: width 0.3s, background 0.2s;
+  }
+  #searchInput:focus { width: 220px; background: var(--paper); box-shadow: 0 0 0 2px var(--accent); }
+  #searchInput::placeholder { color: var(--ink-light); }
 
-        button:hover, label.btn-label:hover {
-            background-color: var(--bg-color);
-            border-color: var(--accent-color);
-        }
+  .hbtn {
+    display: flex; align-items: center; gap: 5px;
+    background: transparent; border: 1px solid var(--ink-faint);
+    padding: 5px 12px; border-radius: var(--radius);
+    font-family: 'Noto Serif SC', serif; font-size: 0.78rem;
+    color: var(--ink); cursor: pointer;
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .hbtn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .hbtn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .hbtn.primary:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .hbtn svg { width: 13px; height: 13px; }
 
-        /* 5. 搜索框 */
-        .search-box {
-            padding: 5px 10px;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            outline: none;
-            background-color: var(--bg-color);
-        }
+  /* ── MAIN CONTENT ── */
+  main {
+    flex: 1; padding: 40px 48px;
+    max-width: 1280px; margin: 0 auto; width: 100%;
+  }
 
-        /* 主舞台与 2. 缩放转场动画 */
-        main {
-            flex: 1;
-            position: relative;
-            padding: 40px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
+  /* ── PAGE TRANSITION ── */
+  .page-view {
+    animation: pageIn 0.4s cubic-bezier(0.4,0,0.2,1) forwards;
+  }
+  @keyframes pageIn {
+    from { opacity: 0; transform: translateY(24px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
 
-        .view-container {
-            width: 100%;
-            max-width: 1000px;
-            transition: transform 0.4s ease, opacity 0.4s ease;
-            transform: scale(1);
-            opacity: 1;
-        }
+  /* ── NOTE TITLE ── */
+  .note-title-row {
+    display: flex; align-items: baseline; gap: 16px; margin-bottom: 32px;
+  }
+  .note-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 700; color: var(--ink);
+    flex: 1;
+    background: transparent; border: none; outline: none;
+    line-height: 1.2;
+    transition: color 0.2s;
+  }
+  .note-title:focus { color: var(--accent); }
+  .note-meta {
+    font-size: 0.72rem; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--ink-faint);
+    white-space: nowrap;
+  }
 
-        .view-container.zoom-out {
-            transform: scale(0.8) translateY(-50px);
-            opacity: 0;
-        }
+  /* ── CHILDREN SECTION ── */
+  .section-label {
+    font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink-faint); margin-bottom: 14px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .section-label::after {
+    content: ''; flex: 1; height: 1px; background: var(--ink-faint);
+  }
 
-        /* 1. 记忆树子分支列表 */
-        .sub-notes-section {
-            margin-bottom: 30px;
-            width: 100%;
-        }
+  .children-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px; margin-bottom: 40px;
+  }
 
-        .section-title {
-            font-size: 14px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--accent-color);
-            margin-bottom: 10px;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 5px;
-        }
+  .child-card {
+    background: var(--paper);
+    border: 1px solid var(--ink-faint);
+    padding: 18px 16px 14px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    min-height: 80px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .child-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-hover);
+    border-color: var(--accent);
+  }
+  .child-card-title {
+    font-size: 0.88rem; font-weight: 600; color: var(--ink);
+    line-height: 1.4; word-break: break-word;
+  }
+  .child-card-meta {
+    font-size: 0.68rem; color: var(--ink-faint); margin-top: 8px;
+    font-family: 'Space Mono', monospace;
+  }
+  .child-card-del {
+    position: absolute; top: 6px; right: 6px;
+    opacity: 0; background: none; border: none; cursor: pointer;
+    color: var(--danger); font-size: 14px; padding: 2px 5px;
+    border-radius: 2px; transition: opacity 0.15s;
+  }
+  .child-card:hover .child-card-del { opacity: 1; }
 
-        .sub-notes-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-            gap: 15px;
-        }
+  .add-child-card {
+    background: transparent;
+    border: 1.5px dashed var(--ink-faint);
+    padding: 18px 16px; border-radius: var(--radius);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    color: var(--ink-light); font-size: 0.82rem;
+    transition: all 0.2s; min-height: 80px;
+  }
+  .add-child-card:hover {
+    border-color: var(--accent); color: var(--accent);
+    background: var(--accent-light);
+  }
 
-        .sub-note-card {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            padding: 15px;
-            border-radius: 6px;
-            cursor: pointer;
-            text-align: center;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
+  /* ── NEWSPAPER LAYOUT ── */
+  .boxes-label-row {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+  }
+  .newspaper-layout {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 16px;
+  }
 
-        .sub-note-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
-            border-color: var(--accent-color);
-        }
+  .news-box {
+    background: var(--paper);
+    border: 1px solid var(--ink-faint);
+    border-radius: var(--radius);
+    display: flex; flex-direction: column;
+    min-height: 160px;
+    transition: box-shadow 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .news-box:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 
-        /* 3. 报纸分区布局 & 可调大小的框框 */
-        .newspaper-layout {
-            display: grid;
-            grid-template-columns: repeat(12, 1fr);
-            gap: 20px;
-            width: 100%;
-            min-height: 400px;
-        }
+  .box-toolbar {
+    display: flex; align-items: center; gap: 4px;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--accent-light);
+    background: #faf8f5;
+    flex-wrap: wrap;
+  }
+  .box-toolbar select, .box-toolbar input[type=color] {
+    border: 1px solid var(--ink-faint); border-radius: 2px;
+    background: var(--paper); color: var(--ink);
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.72rem; padding: 2px 4px; cursor: pointer;
+    outline: none;
+  }
+  .box-toolbar input[type=color] {
+    width: 28px; height: 22px; padding: 0 2px; cursor: pointer;
+  }
+  .box-toolbar select:focus { border-color: var(--accent); }
 
-        .news-box {
-            background: var(--card-bg);
-            border: 1px solid var(--text-color); /* 报纸风格线条偏硬 */
-            padding: 15px;
-            position: relative;
-            resize: both; /* 允许手动调整宽高 */
-            overflow: auto;
-            min-height: 150px;
-            box-sizing: border-box;
-            grid-column: span 6; /* 默认占据半宽，可手动在样式或通过下拉调整 */
-        }
+  .tbtn {
+    background: none; border: 1px solid var(--ink-faint);
+    border-radius: 2px; padding: 2px 7px;
+    font-size: 0.7rem; cursor: pointer; color: var(--ink-light);
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .tbtn:hover { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
+  .tbtn.danger:hover { background: #fce8e6; border-color: var(--danger); color: var(--danger); }
+  .tbtn-spacer { flex: 1; }
 
-        /* 4. 样式控制栏 */
-        .box-tools {
-            display: flex;
-            gap: 5px;
-            margin-bottom: 10px;
-            border-bottom: 1px dashed var(--border-color);
-            padding-bottom: 5px;
-            font-size: 12px;
-        }
+  .box-content {
+    flex: 1; padding: 14px 16px;
+    outline: none; line-height: 1.75;
+    font-size: 0.9rem; color: var(--ink);
+    overflow-y: auto;
+    resize: vertical;
+    min-height: 120px;
+  }
+  .box-content:empty::before {
+    content: attr(data-placeholder);
+    color: var(--ink-faint);
+    pointer-events: none;
+  }
+  .box-content img { max-width: 100%; height: auto; border-radius: 2px; margin: 4px 0; display: block; }
+  .box-content h1,h2,h3 { font-family: 'Playfair Display', serif; margin: 8px 0 4px; }
+  .box-content a.int-link {
+    color: var(--accent); text-decoration: underline;
+    cursor: pointer; text-decoration-style: dotted;
+  }
 
-        .box-tools select, .box-tools input {
-            font-size: 11px;
-            padding: 2px;
-        }
+  .add-box-btn {
+    display: flex; align-items: center; gap: 6px;
+    background: none; border: 1.5px dashed var(--ink-faint);
+    border-radius: var(--radius);
+    padding: 12px 20px; cursor: pointer;
+    color: var(--ink-light); font-size: 0.82rem;
+    font-family: 'Noto Serif SC', serif;
+    transition: all 0.2s; margin-top: 16px; width: max-content;
+  }
+  .add-box-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
 
-        .note-content {
-            outline: none;
-            min-height: 100px;
-            line-height: 1.6;
-        }
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(26,26,26,0.45);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .modal-overlay.show { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--paper); border-radius: 6px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.18);
+    padding: 32px; width: 420px; max-width: 90vw;
+    transform: translateY(20px) scale(0.97);
+    transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  .modal-overlay.show .modal { transform: none; }
+  .modal h2 {
+    font-family: 'Playfair Display', serif; font-size: 1.4rem;
+    margin-bottom: 20px; color: var(--ink);
+  }
+  .modal input[type=text], .modal select, .modal textarea {
+    width: 100%; border: 1px solid var(--ink-faint);
+    border-radius: var(--radius); padding: 10px 12px;
+    font-family: 'Noto Serif SC', serif; font-size: 0.9rem; color: var(--ink);
+    background: var(--bg); outline: none; margin-bottom: 12px;
+    transition: border-color 0.2s;
+  }
+  .modal input:focus, .modal select:focus, .modal textarea:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .mbtn {
+    padding: 8px 20px; border-radius: var(--radius);
+    font-family: 'Noto Serif SC', serif; font-size: 0.85rem;
+    cursor: pointer; border: 1px solid var(--ink-faint);
+    transition: all 0.2s; background: var(--bg); color: var(--ink);
+  }
+  .mbtn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .mbtn.primary:hover { background: var(--accent); border-color: var(--accent); }
+  .mbtn:not(.primary):hover { border-color: var(--accent); color: var(--accent); }
 
-        /* 图片样式 */
-        .note-content img {
-            max-width: 100%;
-            height: auto;
-            display: block;
-            margin: 10px 0;
-        }
+  /* ── SEARCH RESULTS DROPDOWN ── */
+  #searchResults {
+    position: absolute; top: 100%; right: 0; margin-top: 4px;
+    background: var(--paper); border: 1px solid var(--ink-faint);
+    border-radius: var(--radius); box-shadow: var(--shadow-hover);
+    min-width: 260px; max-height: 260px; overflow-y: auto;
+    z-index: 60; display: none;
+  }
+  #searchResults.show { display: block; }
+  .sr-item {
+    padding: 10px 14px; font-size: 0.82rem; cursor: pointer;
+    border-bottom: 1px solid var(--accent-light);
+    transition: background 0.15s;
+  }
+  .sr-item:last-child { border-bottom: none; }
+  .sr-item:hover { background: var(--accent-light); }
+  .sr-item .sr-path { font-size: 0.68rem; color: var(--ink-faint); margin-top: 2px; font-family: 'Space Mono', monospace; }
 
-        /* 5. 超链接样式 */
-        .note-link {
-            color: #2b579a;
-            text-decoration: underline;
-            cursor: pointer;
-        }
-        
-        .hidden-file-input {
-            display: none;
-        }
-    </style>
+  /* ── HIDDEN FILE INPUT ── */
+  .hidden-file { display: none; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: var(--bg); padding: 10px 22px;
+    border-radius: 20px; font-size: 0.82rem; letter-spacing: 0.04em;
+    opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none;
+    z-index: 300;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--ink-faint); border-radius: 3px; }
+</style>
 </head>
 <body>
 
-    <header>
-        <div class="breadcrumbs" id="breadcrumbs">
-            </div>
-        <div class="toolbar">
-            <input type="text" class="search-box" id="searchBox" placeholder="搜索全局笔记...">
-            <button onclick="createNewSubNote()">＋ 新建子笔记</button>
-            <button onclick="createNewBox()">＋ 增加内容分区</button>
-            <button onclick="saveData()">💾 保存</button>
-            <button onclick="exportData()" style="background: #eef7ed;">📤 转换输出 (JSON)</button>
-        </div>
-    </header>
+<!-- WELCOME SCREEN -->
+<div id="welcome">
+  <div class="welcome-logo">TreeNote</div>
+  <div class="welcome-sub">记忆树笔记系统</div>
+  <button class="welcome-btn" onclick="openProjectModal()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M12 5v14M5 12h14"/></svg>
+    新建项目
+  </button>
+  <div class="welcome-hint">所有数据保存在浏览器本地</div>
+</div>
 
-    <main>
-        <div class="view-container" id="viewContainer">
-            
-            <div class="sub-notes-section">
-                <div class="section-title">子分支笔记 (延伸树)</div>
-                <div class="sub-notes-grid" id="subNotesGrid">
-                    </div>
-            </div>
+<!-- APP -->
+<div id="app">
+  <header>
+    <div class="breadcrumbs" id="breadcrumbs"></div>
+    <div class="header-actions">
+      <div class="search-wrap" style="position:relative">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="searchInput" placeholder="全局搜索..." oninput="doSearch(this.value)">
+        <div id="searchResults"></div>
+      </div>
+      <button class="hbtn" onclick="showSaveExport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        保存 / 导出
+      </button>
+    </div>
+  </header>
 
-            <div class="section-title">当前笔记内容分区</div>
-            <div class="newspaper-layout" id="newspaperLayout">
-                </div>
+  <main id="main"></main>
+</div>
 
-        </div>
-    </main>
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal">
+    <h2 id="modalTitle">新建项目</h2>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
 
-    <script>
-        // 初始化模拟数据结构（记忆树核心：每个节点有 id, title, parentId, boxes, children）
-        let notesData = {
-            "root": {
-                id: "root",
-                title: "主项目根目录",
-                parentId: null,
-                children: ["sub_a", "sub_b"],
-                boxes: [
-                    { id: "b1", colSpan: 12, font: "sans-serif", color: "#2c2c2c", content: "<h1>欢迎来到您的记忆树笔记</h1><p>这是一个模仿报纸排版、支持无限层级延伸的笔记系统。点击上方的“新建子笔记”可以向下延伸分支。</p>" }
-                ]
-            },
-            "sub_a": {
-                id: "sub_a",
-                title: "子笔记 A",
-                parentId: "root",
-                children: ["sub_a_1"],
-                boxes: [
-                    { id: "ba1", colSpan: 6, font: "serif", color: "#333333", content: "<h3>分区 1：核心概念</h3><p>在这里编辑内容。选中的文字可以设置颜色。</p>" }
-                ]
-            },
-            "sub_b": {
-                id: "sub_b",
-                title: "子笔记 B",
-                parentId: "root",
-                children: [],
-                boxes: []
-            },
-            "sub_a_1": {
-                id: "sub_a_1",
-                title: "子笔记 A 的子笔记 B",
-                parentId: "sub_a",
-                children: [],
-                boxes: [
-                    { id: "ba11", colSpan: 12, font: "monospace", color: "#a13333", content: "<h3>深度路径</h3><p>您现在处于 x > a > b 的最深层级。</p>" }
-                ]
-            }
-        };
+<!-- TOAST -->
+<div id="toast"></div>
 
-        // 从本地存储加载数据
-        if (localStorage.getItem('TREENOTE_DATA')) {
-            notesData = JSON.parse(localStorage.getItem('TREENOTE_DATA'));
-        }
+<script>
+// ══════════════════════════════════════════════
+// DATA STORE
+// ══════════════════════════════════════════════
+let db = {};
+let currentId = null;
 
-        let currentNoteId = "root";
+function loadDB() {
+  const raw = localStorage.getItem('TREENOTE_V2');
+  if (raw) {
+    try { db = JSON.parse(raw); } catch(e) { db = {}; }
+  }
+}
+function saveDB() {
+  localStorage.setItem('TREENOTE_V2', JSON.stringify(db));
+}
+function uid() {
+  return 'n' + Date.now() + Math.random().toString(36).slice(2,6);
+}
+function createNode(title, parentId) {
+  const id = uid();
+  db[id] = {
+    id, title, parentId,
+    children: [],
+    boxes: [],
+    createdAt: Date.now()
+  };
+  return id;
+}
+function getPath(id) {
+  const path = [];
+  let cur = db[id];
+  while (cur) {
+    path.unshift(cur);
+    cur = db[cur.parentId];
+  }
+  return path;
+}
+function getChildCount(id) {
+  return (db[id]?.children || []).length;
+}
 
-        // 渲染整个页面
-        function renderPage(noteId) {
-            const container = document.getElementById('viewContainer');
-            // 2. 触发缩小转场动画
-            container.classList.add('zoom-out');
+// ══════════════════════════════════════════════
+// MODAL SYSTEM
+// ══════════════════════════════════════════════
+let modalCallback = null;
+function openModal(title, bodyHTML, actions) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = bodyHTML;
+  const actDiv = document.getElementById('modalActions');
+  actDiv.innerHTML = '';
+  actions.forEach(a => {
+    const b = document.createElement('button');
+    b.className = 'mbtn' + (a.primary ? ' primary' : '');
+    b.textContent = a.label;
+    b.onclick = a.onClick;
+    actDiv.appendChild(b);
+  });
+  document.getElementById('modalOverlay').classList.add('show');
+  setTimeout(() => {
+    const first = document.querySelector('#modalBody input, #modalBody textarea');
+    if (first) first.focus();
+  }, 150);
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+}
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
 
-            setTimeout(() => {
-                currentNoteId = noteId;
-                const note = notesData[noteId];
+// ══════════════════════════════════════════════
+// WELCOME → PROJECT CREATION
+// ══════════════════════════════════════════════
+function openProjectModal() {
+  // check for existing projects
+  const projects = Object.values(db).filter(n => !n.parentId);
+  if (projects.length > 0) {
+    let listHTML = '<div style="margin-bottom:16px;font-size:0.82rem;color:var(--ink-light);">选择现有项目或创建新项目</div>';
+    listHTML += projects.map(p => `
+      <div class="sr-item" onclick="enterProject('${p.id}')" style="border:1px solid var(--ink-faint);border-radius:3px;margin-bottom:8px;cursor:pointer;">
+        <div style="font-weight:600">${escHtml(p.title)}</div>
+        <div class="sr-path">${new Date(p.createdAt).toLocaleDateString()} · ${getChildCount(p.id)} 子笔记</div>
+      </div>`).join('');
+    listHTML += `<hr style="border:none;border-top:1px solid var(--ink-faint);margin:16px 0">
+    <div style="font-size:0.82rem;color:var(--ink-light);margin-bottom:10px;">或新建项目</div>
+    <input type="text" id="newProjTitle" placeholder="项目名称">`;
+    openModal('欢迎回来', listHTML, [
+      { label: '取消', onClick: closeModal },
+      { label: '创建新项目', primary: true, onClick: () => {
+        const t = document.getElementById('newProjTitle').value.trim();
+        if (!t) return;
+        const id = createNode(t, null);
+        saveDB();
+        enterProject(id);
+      }}
+    ]);
+  } else {
+    openModal('新建项目', `<input type="text" id="newProjTitle" placeholder="项目名称，例如：我的学习笔记">`, [
+      { label: '取消', onClick: closeModal },
+      { label: '创建', primary: true, onClick: () => {
+        const t = document.getElementById('newProjTitle').value.trim();
+        if (!t) return;
+        const id = createNode(t, null);
+        saveDB();
+        enterProject(id);
+      }}
+    ]);
+  }
+  // listen for enter key
+  setTimeout(() => {
+    const inp = document.getElementById('newProjTitle');
+    if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') e.target.nextElementSibling?.querySelector('.primary')?.click(); });
+  }, 100);
+}
 
-                // 渲染面包屑导航 (2. 显示 x > a > b)
-                renderBreadcrumbs(noteId);
+function enterProject(id) {
+  closeModal();
+  document.getElementById('welcome').classList.add('hidden');
+  const app = document.getElementById('app');
+  app.style.display = 'flex';
+  setTimeout(() => app.classList.add('visible'), 30);
+  navigate(id);
+}
 
-                // 渲染子分支列表
-                const grid = document.getElementById('subNotesGrid');
-                grid.innerHTML = '';
-                note.children.forEach(childId => {
-                    const child = notesData[childId];
-                    if(child) {
-                        const card = document.createElement('div');
-                        card.className = 'sub-note-card';
-                        card.innerText = child.title;
-                        card.onclick = () => renderPage(childId);
-                        grid.appendChild(card);
-                    }
-                });
+// ══════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════
+function navigate(id) {
+  syncCurrentPage(); // save edits before leaving
+  currentId = id;
+  renderBreadcrumbs();
+  renderMain();
+  saveDB();
+}
 
-                // 3. 渲染报纸分区 (Boxes)
-                const layout = document.getElementById('newspaperLayout');
-                layout.innerHTML = '';
-                note.boxes.forEach(box => {
-                    layout.appendChild(createBoxElement(box));
-                });
+function syncCurrentPage() {
+  if (!currentId || !db[currentId]) return;
+  // title
+  const titleEl = document.querySelector('.note-title');
+  if (titleEl) db[currentId].title = titleEl.value || titleEl.textContent;
+  // boxes content is synced live via oninput
+}
 
-                // 恢复转场动画
-                container.classList.remove('zoom-out');
-            }, 300);
-        }
+function renderBreadcrumbs() {
+  const path = getPath(currentId);
+  const container = document.getElementById('breadcrumbs');
+  container.innerHTML = '';
+  path.forEach((node, i) => {
+    if (i > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'crumb-sep'; sep.textContent = '›';
+      container.appendChild(sep);
+    }
+    const span = document.createElement('span');
+    span.className = 'crumb' + (i === path.length - 1 ? ' current' : '');
+    span.textContent = node.title;
+    if (i < path.length - 1) span.onclick = () => navigate(node.id);
+    container.appendChild(span);
+  });
+}
 
-        // 2. 递归生成面包屑
-        function renderBreadcrumbs(noteId) {
-            const crumbsContainer = document.getElementById('breadcrumbs');
-            const path = [];
-            let current = notesData[noteId];
-            
-            while(current) {
-                path.unshift(current);
-                current = notesData[current.parentId];
-            }
+function renderMain() {
+  const main = document.getElementById('main');
+  const node = db[currentId];
+  if (!node) return;
 
-            crumbsContainer.innerHTML = '';
-            path.forEach((node, index) => {
-                const item = document.createElement('span');
-                item.className = 'breadcrumb-item';
-                item.innerText = node.title;
-                if (index < path.length - 1) {
-                    item.onclick = () => renderPage(node.id);
-                    crumbsContainer.appendChild(item);
-                    
-                    const separator = document.createElement('span');
-                    separator.innerText = ' > ';
-                    separator.style.color = '#ccc';
-                    crumbsContainer.appendChild(separator);
-                } else {
-                    crumbsContainer.appendChild(item); // 最后一级不可点击
-                }
-            });
-        }
+  main.innerHTML = '';
+  const view = document.createElement('div');
+  view.className = 'page-view';
 
-        // 3 & 4. 创建灵活编辑框（包含字体、颜色、图片功能）
-        function createBoxElement(box) {
-            const div = document.createElement('div');
-            div.className = 'news-box';
-            div.style.gridColumn = `span ${box.colSpan || 6}`;
-            div.id = box.id;
+  // ── Title
+  const titleRow = document.createElement('div');
+  titleRow.className = 'note-title-row';
+  const titleInput = document.createElement('input');
+  titleInput.className = 'note-title';
+  titleInput.value = node.title;
+  titleInput.oninput = () => { node.title = titleInput.value; renderBreadcrumbs(); saveDB(); };
+  const meta = document.createElement('span');
+  meta.className = 'note-meta';
+  meta.textContent = new Date(node.createdAt).toLocaleDateString('zh-CN');
+  titleRow.appendChild(titleInput);
+  titleRow.appendChild(meta);
+  view.appendChild(titleRow);
 
-            // 工具条：改字体、颜色、删框、改框宽
-            const tools = document.createElement('div');
-            tools.className = 'box-tools';
-            tools.innerHTML = `
-                <select onchange="updateBoxStyle('${box.id}', 'font', this.value)">
-                    <option value="sans-serif" ${box.font==='sans-serif'?'selected':''}>无衬线体</option>
-                    <option value="Georgia, serif" ${box.font==='Georgia, serif'?'selected':''}>优雅衬线</option>
-                    <option value="Courier New, monospace" ${box.font==='Courier New, monospace'?'selected':''}>等宽代码</option>
-                </select>
-                <input type="color" value="${box.color || '#2c2c2c'}" onchange="updateBoxStyle('${box.id}', 'color', this.value)">
-                <select onchange="updateBoxStyle('${box.id}', 'width', this.value)">
-                    <option value="4" ${box.colSpan===4?'selected':''}>1/3 宽度</option>
-                    <option value="6" ${box.colSpan===6?'selected':''}>1/2 宽度</option>
-                    <option value="12" ${box.colSpan===12?'selected':''}>全宽</option>
-                </select>
-                <button onclick="triggerImageUpload('${box.id}')">📷 插图</button>
-                <button onclick="addHyperlink('${box.id}')">🔗 链接</button>
-                <button onclick="deleteBox('${box.id}')" style="color:red; margin-left:auto;">× 删框</button>
-                <input type="file" id="file-${box.id}" class="hidden-file-input" accept="image/*" onchange="handleImageUpload(event, '${box.id}')">
-            `;
+  // ── Children
+  const childLabel = document.createElement('div');
+  childLabel.className = 'section-label';
+  childLabel.textContent = '子笔记分支';
+  view.appendChild(childLabel);
 
-            const contentArea = document.createElement('div');
-            contentArea.className = 'note-content';
-            contentArea.contentEditable = true;
-            contentArea.style.fontFamily = box.font;
-            contentArea.style.color = box.color;
-            contentArea.innerHTML = box.content || '点击此处输入内容...';
-            
-            // 实时同步内容
-            contentArea.oninput = () => {
-                box.content = contentArea.innerHTML;
-            };
+  const grid = document.createElement('div');
+  grid.className = 'children-grid';
 
-            div.appendChild(tools);
-            div.appendChild(contentArea);
-            return div;
-        }
+  node.children.forEach(cid => {
+    if (!db[cid]) return;
+    const card = document.createElement('div');
+    card.className = 'child-card';
 
-        // 1. 新建子分支笔记
-        function createNewSubNote() {
-            const title = prompt("请输入子笔记的名称:");
-            if (!title) return;
+    const title = document.createElement('div');
+    title.className = 'child-card-title';
+    title.textContent = db[cid].title;
 
-            const newId = "note_" + Date.now();
-            notesData[newId] = {
-                id: newId,
-                title: title,
-                parentId: currentNoteId,
-                children: [],
-                boxes: [{ id: "b_" + Date.now(), colSpan: 12, font: "sans-serif", color: "#2c2c2c", content: `<h3>${title} 的新分区</h3><p>开始书写内容...</p>` }]
-            };
+    const metaDiv = document.createElement('div');
+    metaDiv.className = 'child-card-meta';
+    metaDiv.textContent = `${db[cid].children.length} 子笔记 · ${db[cid].boxes.length} 分区`;
 
-            notesData[currentNoteId].children.push(newId);
-            renderPage(currentNoteId); // 刷新当前页
-        }
+    const del = document.createElement('button');
+    del.className = 'child-card-del';
+    del.textContent = '×';
+    del.title = '删除此分支（含所有子笔记）';
+    del.onclick = e => { e.stopPropagation(); confirmDelete(cid); };
 
-        // 3. 增加内容分区框
-        function createNewBox() {
-            const newBox = {
-                id: "box_" + Date.now(),
-                colSpan: 6,
-                font: "sans-serif",
-                color: "#2c2c2c",
-                content: "<p>新分区内容...</p>"
-            };
-            notesData[currentNoteId].boxes.push(newBox);
-            document.getElementById('newspaperLayout').appendChild(createBoxElement(newBox));
-        }
+    card.appendChild(title);
+    card.appendChild(metaDiv);
+    card.appendChild(del);
+    card.onclick = () => navigate(cid);
+    grid.appendChild(card);
+  });
 
-        // 3. 删除分区框
-        function deleteBox(boxId) {
-            notesData[currentNoteId].boxes = notesData[currentNoteId].boxes.filter(b => b.id !== boxId);
-            document.getElementById(boxId).remove();
-        }
+  // Add child button
+  const addCard = document.createElement('div');
+  addCard.className = 'add-child-card';
+  addCard.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M12 5v14M5 12h14"/></svg> 新建子笔记`;
+  addCard.onclick = () => promptNewChild();
+  grid.appendChild(addCard);
+  view.appendChild(grid);
 
-        // 4. 更新样式（字体、颜色、宽度占比）
-        function updateBoxStyle(boxId, type, value) {
-            const box = notesData[currentNoteId].boxes.find(b => b.id === boxId);
-            const el = document.getElementById(boxId);
-            const content = el.querySelector('.note-content');
-            
-            if (type === 'font') {
-                box.font = value;
-                content.style.fontFamily = value;
-            } else if (type === 'color') {
-                box.color = value;
-                content.style.color = value;
-            } else if (type === 'width') {
-                box.colSpan = parseInt(value);
-                el.style.gridColumn = `span ${value}`;
-            }
-        }
+  // ── Content Boxes
+  const boxesLabel = document.createElement('div');
+  boxesLabel.className = 'section-label';
+  boxesLabel.textContent = '内容分区';
+  view.appendChild(boxesLabel);
 
-        // 3. 插入图片功能 (转为Base64本地存储)
-        function triggerImageUpload(boxId) {
-            document.getElementById(`file-${boxId}`).click();
-        }
+  const layout = document.createElement('div');
+  layout.className = 'newspaper-layout';
+  layout.id = 'boxesLayout';
 
-        function handleImageUpload(event, boxId) {
-            const file = event.target.files[0];
-            if (!file) return;
+  node.boxes.forEach(box => {
+    layout.appendChild(createBoxEl(box, node));
+  });
+  view.appendChild(layout);
 
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const imgHtml = `<img src="${e.target.result}" alt="uploaded image" />`;
-                const contentArea = document.getElementById(boxId).querySelector('.note-content');
-                contentArea.focus();
-                document.execCommand('insertHTML', false, imgHtml);
-                
-                // 同步至数据
-                const box = notesData[currentNoteId].boxes.find(b => b.id === boxId);
-                box.content = contentArea.innerHTML;
-            };
-            reader.readAsDataURL(file);
-        }
+  // Add box button
+  const addBox = document.createElement('button');
+  addBox.className = 'add-box-btn';
+  addBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg> 增加内容分区`;
+  addBox.onclick = () => promptNewBox(node);
+  view.appendChild(addBox);
 
-        // 5. 超链接跳转功能
-        function addHyperlink(boxId) {
-            const targetTitle = prompt("请输入你想跳转到的已有笔记的完整【名称】:");
-            if (!targetTitle) return;
+  main.appendChild(view);
+}
 
-            // 寻找匹配的笔记ID
-            const targetId = Object.keys(notesData).find(key => notesData[key].title === targetTitle);
-            if (!targetId) {
-                alert("未找到该笔记，请确认名称是否正确。");
-                return;
-            }
+// ══════════════════════════════════════════════
+// BOX CREATION
+// ══════════════════════════════════════════════
+function createBoxEl(box, node) {
+  const div = document.createElement('div');
+  div.className = 'news-box';
+  div.style.gridColumn = `span ${box.colSpan || 6}`;
+  div.id = box.id;
 
-            // 在当前选中文本处插入链接标签
-            const linkHtml = `<span class="note-link" onclick="window.viaLink('${targetId}')" style="color: blue; text-decoration: underline; cursor:pointer;">@${targetTitle}</span>`;
-            document.execCommand('insertHTML', false, linkHtml);
-            
-            const contentArea = document.getElementById(boxId).querySelector('.note-content');
-            const box = notesData[currentNoteId].boxes.find(b => b.id === boxId);
-            box.content = contentArea.innerHTML;
-        }
+  // Toolbar
+  const tb = document.createElement('div');
+  tb.className = 'box-toolbar';
 
-        // 全局链接跳转代理
-        window.viaLink = function(targetId) {
-            renderPage(targetId);
-        };
+  // Font select
+  const fontSel = document.createElement('select');
+  fontSel.title = '字体';
+  [
+    ['Noto Serif SC, serif', '宋体衬线'],
+    ['Playfair Display, serif', '典雅衬线'],
+    ['Space Mono, monospace', '等宽代码'],
+    ['-apple-system, sans-serif', '系统无衬线']
+  ].forEach(([v,l]) => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = l;
+    if (box.font === v) o.selected = true;
+    fontSel.appendChild(o);
+  });
+  fontSel.onchange = () => {
+    box.font = fontSel.value;
+    content.style.fontFamily = box.font;
+    saveDB();
+  };
 
-        // 6. 保存数据到本地浏览器
-        function saveData() {
-            localStorage.setItem('TREENOTE_DATA', JSON.stringify(notesData));
-            alert("💾 成功保存在本地浏览器！");
-        }
+  // Color picker
+  const colorPick = document.createElement('input');
+  colorPick.type = 'color';
+  colorPick.value = box.color || '#1a1a1a';
+  colorPick.title = '文字颜色';
+  colorPick.oninput = () => {
+    box.color = colorPick.value;
+    content.style.color = box.color;
+    saveDB();
+  };
 
-        // 6. 转换输出 (支持你将数据备份，或利用外部工具转换成 PDF)
-        function exportData() {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(notesData, null, 2));
-            const downloadAnchor = document.createElement('a');
-            downloadAnchor.setAttribute("href", dataStr);
-            downloadAnchor.setAttribute("download", "treenote_export.json");
-            document.body.appendChild(downloadAnchor);
-            downloadAnchor.click();
-            downloadAnchor.remove();
-        }
+  // Width select
+  const widthSel = document.createElement('select');
+  widthSel.title = '分区宽度';
+  [['4','1/3宽'],['6','1/2宽'],['8','2/3宽'],['12','全宽']].forEach(([v,l]) => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = l;
+    if (String(box.colSpan) === v) o.selected = true;
+    widthSel.appendChild(o);
+  });
+  widthSel.onchange = () => {
+    box.colSpan = parseInt(widthSel.value);
+    div.style.gridColumn = `span ${box.colSpan}`;
+    saveDB();
+  };
 
-        // 5. 简单的全局搜索
-        document.getElementById('searchBox').onkeypress = function(e) {
-            if (e.key === 'Enter') {
-                const query = this.value.toLowerCase();
-                if(!query) return;
+  // Heading style
+  const styleSel = document.createElement('select');
+  styleSel.title = '段落样式';
+  [['p','正文'],['h1','标题一'],['h2','标题二'],['h3','标题三']].forEach(([v,l]) => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = l;
+    styleSel.appendChild(o);
+  });
+  styleSel.onchange = () => {
+    document.execCommand('formatBlock', false, styleSel.value);
+  };
 
-                const foundId = Object.keys(notesData).find(key => {
-                    if (notesData[key].title.toLowerCase().includes(query)) return true;
-                    return notesData[key].boxes.some(b => b.content.toLowerCase().includes(query));
-                });
+  // Image btn
+  const imgBtn = document.createElement('button');
+  imgBtn.className = 'tbtn'; imgBtn.textContent = '📷 图片';
+  const fileInp = document.createElement('input');
+  fileInp.type = 'file'; fileInp.accept = 'image/*';
+  fileInp.className = 'hidden-file';
+  fileInp.onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      content.focus();
+      document.execCommand('insertHTML', false, `<img src="${ev.target.result}" alt="img">`);
+      box.content = content.innerHTML;
+      saveDB();
+    };
+    reader.readAsDataURL(file);
+  };
+  imgBtn.onclick = () => fileInp.click();
 
-                if (foundId) {
-                    renderPage(foundId);
-                } else {
-                    alert("无搜索结果");
-                }
-            }
-        };
+  // Link btn
+  const linkBtn = document.createElement('button');
+  linkBtn.className = 'tbtn'; linkBtn.textContent = '🔗 跳转链接';
+  linkBtn.onclick = () => promptInsertLink(box, content);
 
-        // 初始化启动
-        renderPage("root");
-    </script>
+  const spacer = document.createElement('span');
+  spacer.className = 'tbtn-spacer';
+
+  // Delete box
+  const delBtn = document.createElement('button');
+  delBtn.className = 'tbtn danger'; delBtn.textContent = '× 删框';
+  delBtn.onclick = () => {
+    node.boxes = node.boxes.filter(b => b.id !== box.id);
+    div.remove(); saveDB();
+  };
+
+  [fontSel, colorPick, widthSel, styleSel, imgBtn, fileInp, linkBtn, spacer, delBtn].forEach(el => tb.appendChild(el));
+
+  // Content area
+  const content = document.createElement('div');
+  content.className = 'box-content';
+  content.contentEditable = 'true';
+  content.setAttribute('data-placeholder', '点击此处输入内容…');
+  content.style.fontFamily = box.font || 'Noto Serif SC, serif';
+  content.style.color = box.color || '#1a1a1a';
+  content.innerHTML = box.content || '';
+  content.oninput = () => { box.content = content.innerHTML; saveDB(); };
+
+  // prevent navigate on link click inside content
+  content.addEventListener('click', e => {
+    const link = e.target.closest('a.int-link');
+    if (link) {
+      e.preventDefault();
+      const targetId = link.dataset.targetId;
+      if (db[targetId]) navigate(targetId);
+    }
+  });
+
+  div.appendChild(tb);
+  div.appendChild(content);
+  return div;
+}
+
+// ══════════════════════════════════════════════
+// PROMPTS
+// ══════════════════════════════════════════════
+function promptNewChild() {
+  openModal('新建子笔记', `<input type="text" id="childName" placeholder="笔记名称">`, [
+    { label: '取消', onClick: closeModal },
+    { label: '创建', primary: true, onClick: () => {
+      const t = document.getElementById('childName').value.trim();
+      if (!t) return;
+      const newId = createNode(t, currentId);
+      db[currentId].children.push(newId);
+      saveDB(); closeModal(); renderMain();
+    }}
+  ]);
+  setTimeout(() => {
+    const inp = document.getElementById('childName');
+    if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') { inp.closest('.modal').querySelector('.primary').click(); } });
+  }, 100);
+}
+
+function promptNewBox(node) {
+  const newBox = {
+    id: uid(), colSpan: 6, font: 'Noto Serif SC, serif',
+    color: '#1a1a1a', content: ''
+  };
+  node.boxes.push(newBox);
+  const layout = document.getElementById('boxesLayout');
+  if (layout) layout.appendChild(createBoxEl(newBox, node));
+  saveDB();
+}
+
+function promptInsertLink(box, contentEl) {
+  const nodes = Object.values(db).map(n => `<option value="${n.id}">${escHtml(getPath(n.id).map(x=>x.title).join(' › '))}</option>`).join('');
+  openModal('插入跳转链接',
+    `<div style="font-size:0.8rem;color:var(--ink-light);margin-bottom:12px">选择目标笔记，将对选中文字添加链接</div>
+    <select id="linkTarget" style="margin-bottom:0">${nodes}</select>`,
+    [
+      { label: '取消', onClick: closeModal },
+      { label: '插入链接', primary: true, onClick: () => {
+        const targetId = document.getElementById('linkTarget').value;
+        const targetNode = db[targetId];
+        if (!targetNode) return;
+        contentEl.focus();
+        const sel = window.getSelection();
+        const selectedText = sel && !sel.isCollapsed ? sel.toString() : `@${targetNode.title}`;
+        const linkHTML = `<a class="int-link" data-target-id="${targetId}" href="#">${escHtml(selectedText)}</a>`;
+        document.execCommand('insertHTML', false, linkHTML);
+        box.content = contentEl.innerHTML;
+        saveDB(); closeModal();
+      }}
+    ]
+  );
+}
+
+function confirmDelete(cid) {
+  openModal('确认删除',
+    `<p style="font-size:0.9rem">确定删除「${escHtml(db[cid]?.title)}」及其所有子笔记？此操作无法撤销。</p>`,
+    [
+      { label: '取消', onClick: closeModal },
+      { label: '删除', primary: true, onClick: () => {
+        deleteSubtree(cid);
+        db[currentId].children = db[currentId].children.filter(id => id !== cid);
+        saveDB(); closeModal(); renderMain();
+      }}
+    ]
+  );
+}
+
+function deleteSubtree(id) {
+  if (!db[id]) return;
+  (db[id].children || []).forEach(cid => deleteSubtree(cid));
+  delete db[id];
+}
+
+// ══════════════════════════════════════════════
+// SEARCH
+// ══════════════════════════════════════════════
+function doSearch(query) {
+  const res = document.getElementById('searchResults');
+  if (!query.trim()) { res.classList.remove('show'); return; }
+  const q = query.toLowerCase();
+  const matches = Object.values(db).filter(n => {
+    if (n.title.toLowerCase().includes(q)) return true;
+    return (n.boxes || []).some(b => (b.content || '').replace(/<[^>]+>/g,'').toLowerCase().includes(q));
+  }).slice(0, 10);
+  if (!matches.length) {
+    res.innerHTML = '<div class="sr-item" style="color:var(--ink-light)">无搜索结果</div>';
+  } else {
+    res.innerHTML = matches.map(n => `
+      <div class="sr-item" onclick="navigate('${n.id}');document.getElementById('searchInput').value='';document.getElementById('searchResults').classList.remove('show')">
+        <div>${escHtml(n.title)}</div>
+        <div class="sr-path">${getPath(n.id).map(x=>escHtml(x.title)).join(' › ')}</div>
+      </div>`).join('');
+  }
+  res.classList.add('show');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) document.getElementById('searchResults').classList.remove('show');
+});
+
+// ══════════════════════════════════════════════
+// SAVE / EXPORT
+// ══════════════════════════════════════════════
+function showSaveExport() {
+  openModal('保存 & 导出',
+    `<div style="display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:0.82rem;color:var(--ink-light);margin-bottom:4px">数据已自动保存至浏览器本地</div>
+      <button class="mbtn" style="text-align:left" onclick="exportJSON()">📦 导出 JSON 数据备份</button>
+      <button class="mbtn" style="text-align:left" onclick="exportCurrentHTML()">📄 导出当前页面为 HTML</button>
+      <button class="mbtn" style="text-align:left" onclick="printCurrentPage()">🖨️ 打印 / 导出 PDF（使用浏览器打印）</button>
+    </div>`,
+    [{ label: '关闭', onClick: closeModal }]
+  );
+}
+
+function exportJSON() {
+  syncCurrentPage();
+  const blob = new Blob([JSON.stringify(db, null, 2)], {type:'application/json'});
+  downloadBlob(blob, 'treenote_backup.json');
+  toast('JSON 已导出');
+}
+
+function exportCurrentHTML() {
+  if (!currentId || !db[currentId]) return;
+  const node = db[currentId];
+  const path = getPath(currentId).map(n => escHtml(n.title)).join(' › ');
+  let boxesHTML = (node.boxes || []).map(b => `
+    <div style="border:1px solid #ccc;padding:16px;margin-bottom:16px;font-family:${b.font||'serif'};color:${b.color||'#1a1a1a'}">
+      ${b.content || ''}
+    </div>`).join('');
+  const html = `<!DOCTYPE html><html lang="zh"><head><meta charset="UTF-8"><title>${escHtml(node.title)}</title>
+  <style>body{font-family:serif;max-width:900px;margin:40px auto;padding:0 24px;background:#f9f7f4;color:#1a1a1a}h1{font-size:2rem}nav{color:#aaa;margin-bottom:24px;font-size:0.85rem}img{max-width:100%}</style>
+  </head><body><nav>${path}</nav><h1>${escHtml(node.title)}</h1>${boxesHTML}</body></html>`;
+  const blob = new Blob([html], {type:'text/html'});
+  downloadBlob(blob, `${node.title}.html`);
+  toast('HTML 已导出');
+}
+
+function printCurrentPage() {
+  closeModal();
+  setTimeout(() => window.print(), 300);
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+// ══════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+loadDB();
+
+// Check if there's existing data → show welcome with project picker
+const existingProjects = Object.values(db).filter(n => !n.parentId);
+if (existingProjects.length > 0) {
+  // Still show welcome, but the button now opens picker
+}
+
+// Auto-save every 30s
+setInterval(() => { syncCurrentPage(); saveDB(); }, 30000);
+</script>
 </body>
 </html>
